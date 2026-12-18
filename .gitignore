@@ -1,0 +1,23 @@
+"__pycache__/
+*.py[cod]
+*$py.class
+.env
+.venv
+env/
+venv/
+build/
+dist/
+*.egg-info/
+.DS_Store
+
+# Data & Downloads
+data/
+*.csv
+*.json
+*.parquet
+*.db
+
+# IDEs
+.vscode/
+.idea/
+"

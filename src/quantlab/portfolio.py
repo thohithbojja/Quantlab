@@ -70,7 +70,9 @@ class PortfolioManager:
 
         returns = self.calculate_portfolio_returns(prices, weights)
 
-        metrics = Analytics.calculate_metrics(returns)
+        calc_returns = returns.iloc[1:] if len(returns) > 1 else returns
+
+        metrics = Analytics.calculate_metrics(calc_returns)
 
         metrics["initial_capital"] = self.initial_capital
 

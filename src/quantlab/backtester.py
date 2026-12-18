@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 from .analytics import Analytics
@@ -46,8 +47,16 @@ class Backtester:
         if not df["Signal"].isin([-1, 0, 1]).all():
             raise ValueError("Invalid signals")
 
-        # Signals execute on the following period.
-        df["Position"] = df["Signal"].shift(1).fillna(0).replace(-1, 0)
+        # Signals execute on the following period; 0 holds the previous position.
+        target_position = (
+            df["Signal"]
+            .astype(float)
+            .replace(0.0, np.nan)
+            .ffill()
+            .fillna(0.0)
+            .replace(-1.0, 0.0)
+        )
+        df["Position"] = target_position.shift(1).fillna(0.0).astype(int)
 
         cash = self.initial_capital
         shares = 0.0
@@ -103,6 +112,8 @@ class Backtester:
                     cost = purchase_value * self.transaction_cost
 
                     cash -= purchase_value + cost
+                    if cash < 0 and abs(cash) < 1e-9:
+                        cash = 0.0
 
                     trades.append(
                         {
@@ -130,7 +141,12 @@ class Backtester:
 
         df["Net_Return"] = df["Portfolio_Value"].pct_change().fillna(0)
 
-        metrics = Analytics.calculate_metrics(df["Net_Return"])
+        calc_returns = (
+            df["Portfolio_Value"].pct_change().dropna()
+            if len(df) > 1
+            else df["Net_Return"]
+        )
+        metrics = Analytics.calculate_metrics(calc_returns)
 
         metrics["initial_capital"] = self.initial_capital
         metrics["final_capital"] = portfolio_values[-1]

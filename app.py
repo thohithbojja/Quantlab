@@ -53,6 +53,15 @@ transaction_cost = st.sidebar.number_input(
     format="%.3f",
 )
 
+slippage = st.sidebar.number_input(
+    "Slippage",
+    min_value=0.0,
+    max_value=0.05,
+    value=0.001,
+    step=0.001,
+    format="%.3f",
+)
+
 run = st.sidebar.button("Run Backtest", type="primary")
 
 
@@ -110,6 +119,7 @@ if run:
             backtester = Backtester(
                 initial_capital=float(initial_capital),
                 transaction_cost=transaction_cost,
+                slippage=slippage,
             )
 
             result = backtester.run_backtest(data, strategy_func)
@@ -146,7 +156,8 @@ if "history" in st.session_state:
 
     col2.metric("Annual Return", f"{metrics['annual_return']:.2%}")
 
-    col3.metric("Sharpe Ratio", f"{metrics['sharpe_ratio']:.2f}")
+    sharpe_val = metrics["sharpe_ratio"]
+    col3.metric("Sharpe Ratio", "N/A" if pd.isna(sharpe_val) else f"{sharpe_val:.2f}")
 
     col4.metric("Maximum Drawdown", f"{metrics['max_drawdown']:.2%}")
 
@@ -178,36 +189,44 @@ if "history" in st.session_state:
 
     # STOCK PRICE CHART
 
-    st.subheader("Stock Price & Trading Signals")
+    st.subheader("Stock Price & Executed Trades")
 
     fig2 = go.Figure()
 
     fig2.add_trace(go.Scatter(x=history.index, y=history["Close"], name="Close Price"))
 
-    buys = history[history["Signal"] == 1]
-    sells = history[history["Signal"] == -1]
+    if not trades.empty:
+        buys = trades[trades["type"] == "BUY"]
+        sells = trades[trades["type"] == "SELL"]
 
-    fig2.add_trace(
-        go.Scatter(
-            x=buys.index,
-            y=buys["Close"],
-            mode="markers",
-            name="Buy Signals",
-            marker=dict(symbol="triangle-up", size=10),
-        )
+        if not buys.empty:
+            fig2.add_trace(
+                go.Scatter(
+                    x=buys["date"],
+                    y=buys["price"],
+                    mode="markers",
+                    name="Buy",
+                    marker=dict(symbol="triangle-up", size=10, color="#00cc96"),
+                )
+            )
+
+        if not sells.empty:
+            fig2.add_trace(
+                go.Scatter(
+                    x=sells["date"],
+                    y=sells["price"],
+                    mode="markers",
+                    name="Sell",
+                    marker=dict(symbol="triangle-down", size=10, color="#ef553b"),
+                )
+            )
+
+    fig2.update_layout(
+        xaxis_title="Date",
+        yaxis_title="Price",
+        template="plotly_dark",
+        height=450,
     )
-
-    fig2.add_trace(
-        go.Scatter(
-            x=sells.index,
-            y=sells["Close"],
-            mode="markers",
-            name="Sell Signals",
-            marker=dict(symbol="triangle-down", size=10),
-        )
-    )
-
-    fig2.update_layout(template="plotly_dark", height=450)
 
     st.plotly_chart(fig2, use_container_width=True)
 
@@ -224,9 +243,30 @@ if "history" in st.session_state:
 
     st.subheader("Detailed Performance Metrics")
 
+    metric_formatters = {
+        "total_return": ("Total Return", lambda v: f"{v:.2%}"),
+        "annual_return": ("Annual Return", lambda v: f"{v:.2%}"),
+        "annual_volatility": ("Annual Volatility", lambda v: f"{v:.2%}"),
+        "sharpe_ratio": ("Sharpe Ratio", lambda v: f"{v:.2f}"),
+        "sortino_ratio": ("Sortino Ratio", lambda v: f"{v:.2f}"),
+        "max_drawdown": ("Maximum Drawdown", lambda v: f"{v:.2%}"),
+        "initial_capital": ("Initial Capital", lambda v: f"${v:,.2f}"),
+        "final_capital": ("Final Capital", lambda v: f"${v:,.2f}"),
+        "total_trades": ("Total Trades", lambda v: f"{int(v):,}"),
+    }
+
+    formatted_metrics = []
+    for key, value in metrics.items():
+        label, formatter = metric_formatters.get(
+            key, (key.replace("_", " ").title(), lambda v: str(v))
+        )
+        display_value = "N/A" if pd.isna(value) else formatter(value)
+        formatted_metrics.append({"Metric": label, "Value": display_value})
+
     st.dataframe(
-        pd.DataFrame(metrics.items(), columns=["Metric", "Value"]),
+        pd.DataFrame(formatted_metrics),
         use_container_width=True,
+        hide_index=True,
     )
 
     # DOWNLOAD RESULTS

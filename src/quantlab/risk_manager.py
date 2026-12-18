@@ -97,8 +97,9 @@ class RiskManager:
 
         return df
 
-    @staticmethod
-    def calculate_position_size(capital, entry_price, stop_price, risk_per_trade=0.01):
+    def calculate_position_size(
+        self, capital, entry_price, stop_price, risk_per_trade=0.01
+    ):
 
         if capital <= 0 or entry_price <= 0:
             raise ValueError("Capital and entry price must be positive")
@@ -114,5 +115,6 @@ class RiskManager:
             raise ValueError("Entry and stop prices cannot be equal")
 
         shares = risk_amount / risk_per_share
+        max_shares = (capital * self.max_exposure) / entry_price
 
-        return shares
+        return min(shares, max_shares)

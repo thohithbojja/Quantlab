@@ -13,6 +13,8 @@ class TradeAnalytics:
                 "losing_trades": 0,
                 "win_rate": 0.0,
                 "average_profit": 0.0,
+                "largest_win": 0.0,
+                "largest_loss": 0.0,
                 "profit_factor": 0.0,
             }
 
@@ -30,7 +32,7 @@ class TradeAnalytics:
                 profit = (
                     (trade["price"] - buy_trade["price"]) * buy_trade["shares"]
                     - buy_trade["cost"]
-                    - buy_trade["cost"]
+                    - trade["cost"]
                 )
 
                 completed_trades.append(profit)
@@ -44,6 +46,8 @@ class TradeAnalytics:
                 "losing_trades": 0,
                 "win_rate": 0.0,
                 "average_profit": 0.0,
+                "largest_win": 0.0,
+                "largest_loss": 0.0,
                 "profit_factor": 0.0,
             }
 

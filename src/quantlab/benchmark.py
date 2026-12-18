@@ -2,128 +2,107 @@ import pandas as pd
 from .analytics import Analytics
 
 
-class Strategy:
+class Benchmark:
 
     @staticmethod
-    def simple_moving_average_crossover(df, short_window=10, long_window=30):
+    def buy_and_hold(
+        data, initial_capital=1000000.0, transaction_cost=0.0, slippage=0.0
+    ):
 
-        if short_window >= long_window:
-            raise ValueError("Short window must be smaller")
+        if data.empty or "Close" not in data.columns:
+            raise ValueError("Invalid market data")
 
-        df = df.copy()
+        if initial_capital <= 0:
+            raise ValueError("Initial capital must be positive")
 
-        df["SMA_short"] = Analytics.calculate_moving_average(df, short_window)
+        if not 0 <= transaction_cost < 1:
+            raise ValueError("Invalid transaction cost")
 
-        df["SMA_long"] = Analytics.calculate_moving_average(df, long_window)
+        if not 0 <= slippage < 1:
+            raise ValueError("Invalid slippage")
+
+        df = data.copy()
+
+        if df["Close"].isna().any() or (df["Close"] <= 0).any():
+            raise ValueError("Invalid prices")
+
+        entry_price = float(df["Close"].iloc[0]) * (1 + slippage)
+        shares = initial_capital / (entry_price * (1 + transaction_cost))
+        purchase_value = shares * entry_price
+        cost = purchase_value * transaction_cost
+        cash = initial_capital - (purchase_value + cost)
+        if cash < 0 and abs(cash) < 1e-9:
+            cash = 0.0
 
         df["Signal"] = 0
+        df.iloc[0, df.columns.get_loc("Signal")] = 1
+        df["Position"] = 1
+        df["Cash"] = cash
+        df["Shares"] = shares
+        df["Portfolio_Value"] = cash + shares * df["Close"]
+        df["Unrealized_Position_Value"] = df["Shares"] * df["Close"]
+        df["Net_Return"] = df["Portfolio_Value"].pct_change().fillna(0)
 
-        df.loc[df["SMA_short"] > df["SMA_long"], "Signal"] = 1
+        calc_returns = (
+            df["Portfolio_Value"].pct_change().dropna()
+            if len(df) > 1
+            else df["Net_Return"]
+        )
+        metrics = Analytics.calculate_metrics(calc_returns)
+        metrics["initial_capital"] = float(initial_capital)
+        metrics["final_capital"] = float(df["Portfolio_Value"].iloc[-1])
+        metrics["total_trades"] = 1
 
-        df.loc[df["SMA_short"] < df["SMA_long"], "Signal"] = -1
+        trades = pd.DataFrame(
+            [
+                {
+                    "date": df.index[0],
+                    "type": "BUY",
+                    "price": entry_price,
+                    "shares": shares,
+                    "cost": cost,
+                }
+            ]
+        )
 
-        return df
+        return {"history": df, "trades": trades, "metrics": metrics}
 
     @staticmethod
-    def rsi_mean_reversion(df, rsi_window=14, upper_bound=70, lower_bound=30):
+    def compare(strategy_result, benchmark_result):
 
-        df = df.copy()
+        strategy_metrics = (
+            strategy_result["metrics"]
+            if isinstance(strategy_result, dict) and "metrics" in strategy_result
+            else strategy_result
+        )
+        benchmark_metrics = (
+            benchmark_result["metrics"]
+            if isinstance(benchmark_result, dict) and "metrics" in benchmark_result
+            else benchmark_result
+        )
 
-        df["RSI"] = Analytics.calculate_rsi(df, rsi_window)
+        all_metrics = list(
+            dict.fromkeys(
+                list(strategy_metrics.keys()) + list(benchmark_metrics.keys())
+            )
+        )
 
-        df["Signal"] = 0
+        rows = []
+        for metric in all_metrics:
+            strat_val = strategy_metrics.get(metric)
+            bench_val = benchmark_metrics.get(metric)
+            diff = (
+                strat_val - bench_val
+                if strat_val is not None and bench_val is not None
+                else None
+            )
+            rows.append(
+                {
+                    "Metric": metric,
+                    "Strategy": strat_val,
+                    "Benchmark": bench_val,
+                    "Difference": diff,
+                }
+            )
 
-        df.loc[df["RSI"] < lower_bound, "Signal"] = 1
-
-        df.loc[df["RSI"] > upper_bound, "Signal"] = -1
-
-        return df
-
-    @staticmethod
-    def ema_crossover(df, short_window=12, long_window=26):
-
-        if short_window >= long_window:
-            raise ValueError("Short window must be smaller")
-
-        df = df.copy()
-
-        df["EMA_short"] = Analytics.calculate_ema(df, short_window)
-
-        df["EMA_long"] = Analytics.calculate_ema(df, long_window)
-
-        df["Signal"] = 0
-
-        df.loc[df["EMA_short"] > df["EMA_long"], "Signal"] = 1
-
-        df.loc[df["EMA_short"] < df["EMA_long"], "Signal"] = -1
-
-        return df
-
-    @staticmethod
-    def macd(df, fast=12, slow=26, signal_window=9):
-
-        if fast >= slow:
-            raise ValueError("Fast period must be smaller than slow")
-
-        df = df.copy()
-
-        ema_fast = Analytics.calculate_ema(df, fast)
-        ema_slow = Analytics.calculate_ema(df, slow)
-
-        df["MACD"] = ema_fast - ema_slow
-
-        df["MACD_Signal"] = df["MACD"].ewm(span=signal_window, adjust=False).mean()
-
-        df["MACD_Histogram"] = df["MACD"] - df["MACD_Signal"]
-
-        df["Signal"] = 0
-
-        df.loc[df["MACD"] > df["MACD_Signal"], "Signal"] = 1
-
-        df.loc[df["MACD"] < df["MACD_Signal"], "Signal"] = -1
-
-        return df
-
-    @staticmethod
-    def bollinger_bands(df, window=20, num_std=2):
-
-        if window <= 0 or num_std <= 0:
-            raise ValueError("Invalid Bollinger parameters")
-
-        df = df.copy()
-
-        middle = df["Close"].rolling(window).mean()
-
-        std = df["Close"].rolling(window).std()
-
-        df["BB_Middle"] = middle
-
-        df["BB_Upper"] = middle + num_std * std
-
-        df["BB_Lower"] = middle - num_std * std
-
-        df["Signal"] = 0
-
-        df.loc[df["Close"] < df["BB_Lower"], "Signal"] = 1
-
-        df.loc[df["Close"] > df["BB_Upper"], "Signal"] = -1
-
-        return df
-
-    @staticmethod
-    def momentum(df, window=20):
-
-        if window <= 0:
-            raise ValueError("Window must be positive")
-
-        df = df.copy()
-
-        df["Momentum"] = df["Close"].pct_change(window)
-
-        df["Signal"] = 0
-
-        df.loc[df["Momentum"] > 0, "Signal"] = 1
-
-        df.loc[df["Momentum"] < 0, "Signal"] = -1
-
-        return df
+        return pd.DataFrame(rows).set_index("Metric")

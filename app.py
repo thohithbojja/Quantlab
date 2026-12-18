@@ -2,6 +2,7 @@ import sys
 from pathlib import Path
 
 import streamlit as st
+
 import pandas as pd
 import yfinance as yf
 import plotly.graph_objects as go
@@ -13,9 +14,7 @@ from quantlab.backtester import Backtester
 from quantlab.analytics import Analytics
 
 # PAGE CONFIGURATION
-
-st.set_page_config(page_title="QuantLab", page_icon="📈", layout="wide")
-
+st.set_page_config(page_title="Thohith Bojja | QuantLab", page_icon="📈", layout = "wide")
 st.title("📈 QuantLab")
 st.caption("Quantitative Trading Research & Backtesting Platform")
 

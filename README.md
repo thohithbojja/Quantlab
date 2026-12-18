@@ -1,4 +1,4 @@
-"# QuantLab: Quantitative Finance & Algorithmic Trading Framework
+"# QuantLab: Quantitative Finance & Algorithmic Trading Framework  by Thohith Bojja
 
 QuantLab is a modular, professional-grade Python framework designed for quantitative analysis, backtesting, and algorithmic trading. Built with a focus on scalability and reproducibility, it provides a structured environment for researchers and developers to move from raw data to actionable insights.
 
